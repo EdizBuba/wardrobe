@@ -10,6 +10,7 @@ Une réponse réussie contient data. Les créations renvoient 201, les suppressi
 | /locations, /locations/:id | GET, POST, PATCH, DELETE | Emplacements ; DELETE archive |
 | /items, /items/:id | GET, POST, PATCH, DELETE | Vêtements et filtres |
 | /items/preview | POST | Lire un lien produit (Open Graph / JSON-LD) |
+| /items/photos | POST | Télécharger et classer les photos trouvées par le bouton « Ajouter à Wardrobe » |
 | /items/:id/images | POST | Ajouter une photo |
 | /images/:id | GET, DELETE | Lire ou retirer une photo privée |
 | /outfits, /outfits/:id | GET, POST, PATCH, DELETE | Tenues |

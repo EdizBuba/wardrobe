@@ -18,6 +18,7 @@ export type Item = {
   brand: string | null;
   size: string | null;
   primaryColor: string | null;
+  material: string | null;
   colors: string[];
   seasons: string[];
   purchaseDate: string | null;

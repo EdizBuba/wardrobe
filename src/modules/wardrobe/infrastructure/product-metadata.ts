@@ -4,6 +4,7 @@ export type ProductMetadata = {
   name?: string;
   brand?: string;
   color?: string;
+  material?: string;
   description?: string;
   priceCents?: number;
   currency?: string;
@@ -191,6 +192,17 @@ function firstImage(value: unknown): string | undefined {
   return undefined;
 }
 
+function materialText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    const parts = value.map(materialText).filter(Boolean);
+    return parts.length ? parts.join(", ") : undefined;
+  }
+  if (value && typeof value === "object" && "name" in value)
+    return materialText((value as { name?: unknown }).name);
+  return undefined;
+}
+
 function brandName(value: unknown): string | undefined {
   if (typeof value === "string") return value;
   if (value && typeof value === "object" && "name" in value)
@@ -290,6 +302,12 @@ export function parseProductMetadata(html: string, baseUrl: string): ProductMeta
       80,
     ),
     color: clean(rawColor, 40),
+    material: clean(
+      meta.get("product:material") ??
+        materialText(product.material) ??
+        materialText(variant?.material),
+      200,
+    ),
     description: clean(
       meta.get("og:description") ?? meta.get("twitter:description") ?? product.description,
       1000,

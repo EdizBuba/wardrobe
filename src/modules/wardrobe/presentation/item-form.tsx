@@ -16,6 +16,7 @@ import { api, jsonBody } from "@/lib/api-client";
 import type { Item } from "@/modules/shared/presentation/types";
 import { categories, statuses, conditions } from "@/config/labels";
 import { useResource } from "@/components/shared/use-resource";
+import type { ImportedProduct } from "./imported-product";
 type Fields = {
   name: string;
   category: string;
@@ -25,6 +26,7 @@ type Fields = {
   brand: string;
   size: string;
   primaryColor: string;
+  material: string;
   sourceUrl: string;
   notes: string;
   favorite: boolean;
@@ -33,6 +35,7 @@ type Preview = {
   name?: string;
   brand?: string;
   color?: string;
+  material?: string;
   description?: string;
   priceCents?: number;
   currency?: string;
@@ -40,6 +43,7 @@ type Preview = {
   imageDataUrl?: string;
   blocked?: boolean;
 };
+type ProductPhoto = { url: string; imageDataUrl: string; score: number };
 const subscribeToClipboard = () => () => {};
 const canReadClipboard = () =>
   typeof navigator !== "undefined" &&
@@ -55,12 +59,36 @@ function dataUrlToFile(dataUrl: string): File {
     bytes[index] = binary.charCodeAt(index);
   return new File([bytes], "article.webp", { type: mime });
 }
+function importNotes(product: {
+  description?: string;
+  priceCents?: number;
+  currency?: string;
+}) {
+  const price =
+    product.priceCents != null
+      ? `Prix : ${(product.priceCents / 100).toFixed(2).replace(".", ",")} ${product.currency ?? "EUR"}`
+      : "";
+  return [product.description, price]
+    .filter((value): value is string => Boolean(value))
+    .join("\n\n")
+    .slice(0, 4000);
+}
+/** The best-scored photo; on a near tie, the one the site shows first. */
+function bestPhoto(photos: ProductPhoto[]) {
+  let best = 0;
+  photos.forEach((photo, index) => {
+    if (photo.score > (photos[best]?.score ?? 0) + 0.02) best = index;
+  });
+  return best;
+}
 export function ItemForm({
   item,
+  imported,
   onClose,
   onSaved,
 }: {
   item?: Item;
+  imported?: ImportedProduct;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -73,16 +101,17 @@ export function ItemForm({
     formState: { errors },
   } = useForm<Fields>({
     defaultValues: {
-      name: item?.name ?? "",
+      name: item?.name ?? imported?.name ?? "",
       category: item?.category ?? "TOP",
       locationId: item?.locationId ?? locationId,
       status: item?.status ?? "AVAILABLE",
       condition: item?.condition ?? "GOOD",
-      brand: item?.brand ?? "",
+      brand: item?.brand ?? imported?.brand ?? "",
       size: item?.size ?? "",
-      primaryColor: item?.primaryColor ?? "",
-      sourceUrl: item?.sourceUrl ?? "",
-      notes: item?.notes ?? "",
+      primaryColor: item?.primaryColor ?? imported?.color ?? "",
+      material: item?.material ?? imported?.material ?? "",
+      sourceUrl: item?.sourceUrl ?? imported?.sourceUrl ?? "",
+      notes: item?.notes ?? (imported ? importNotes(imported) : ""),
       favorite: item?.favorite ?? false,
     },
   });
@@ -114,12 +143,53 @@ export function ItemForm({
     },
     [],
   );
+  const [photoChoices, setPhotoChoices] = useState<ProductPhoto[]>([]);
+  const [chosenPhoto, setChosenPhoto] = useState<number>();
+  const [loadingPhotos, setLoadingPhotos] = useState(
+    Boolean(imported?.photos.length),
+  );
   const setPhotoFile = useCallback((file?: File) => {
     if (photoUrl.current) URL.revokeObjectURL(photoUrl.current);
     photoUrl.current = file ? URL.createObjectURL(file) : undefined;
     setPhotoPreview(photoUrl.current);
     setPhoto(file);
+    setChosenPhoto(undefined);
   }, []);
+  const pickPhoto = useCallback(
+    (photos: ProductPhoto[], index: number) => {
+      const choice = photos[index];
+      if (!choice) return;
+      setPhotoFile(dataUrlToFile(choice.imageDataUrl));
+      setChosenPhoto(index);
+    },
+    [setPhotoFile],
+  );
+  const importedPhotos = imported?.photos;
+  useEffect(() => {
+    if (!importedPhotos?.length) return;
+    let cancelled = false;
+    const missing =
+      "Les photos n’ont pas pu être récupérées. Ajoute-la avec Ctrl+V ou le sélecteur.";
+    api<ProductPhoto[]>("items/photos", {
+      method: "POST",
+      body: jsonBody({ photos: importedPhotos }),
+    })
+      .then((photos) => {
+        if (cancelled) return;
+        setPhotoChoices(photos);
+        if (photos.length) pickPhoto(photos, bestPhoto(photos));
+        else setNotice(missing);
+      })
+      .catch(() => {
+        if (!cancelled) setNotice(missing);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPhotos(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [importedPhotos, pickPhoto]);
   const choosePhoto = useCallback(
     (file?: File) => {
       if (!file) {
@@ -179,15 +249,11 @@ export function ItemForm({
         setValue("brand", preview.brand);
       if (preview.color && !getValues("primaryColor"))
         setValue("primaryColor", preview.color);
+      if (preview.material && !getValues("material"))
+        setValue("material", preview.material);
       if (preview.sourceUrl) setValue("sourceUrl", preview.sourceUrl);
-      const price =
-        preview.priceCents != null
-          ? `Prix : ${(preview.priceCents / 100).toFixed(2).replace(".", ",")} ${preview.currency ?? "EUR"}`
-          : "";
-      const notes = [preview.description, price]
-        .filter((value): value is string => Boolean(value))
-        .join("\n\n");
-      if (notes && !getValues("notes")) setValue("notes", notes.slice(0, 4000));
+      const notes = importNotes(preview);
+      if (notes && !getValues("notes")) setValue("notes", notes);
       if (preview.imageDataUrl) setPhotoFile(dataUrlToFile(preview.imageDataUrl));
     } catch (cause) {
       setError((cause as Error).message);
@@ -380,6 +446,38 @@ export function ItemForm({
             </Button>
           )}
         </div>
+        {loadingPhotos && (
+          <p className="small muted" role="status">
+            Récupération des photos…
+          </p>
+        )}
+        {photoChoices.length > 1 && (
+          <div
+            className="photo-choices"
+            role="radiogroup"
+            aria-label="Photos trouvées sur la page"
+          >
+            {photoChoices.map((choice, index) => (
+              <button
+                type="button"
+                key={choice.url}
+                role="radio"
+                aria-checked={chosenPhoto === index}
+                aria-label={`Photo ${index + 1}`}
+                className="photo-choice"
+                onClick={() => pickPhoto(photoChoices, index)}
+              >
+                <Image
+                  src={choice.imageDataUrl}
+                  alt=""
+                  width={72}
+                  height={90}
+                  unoptimized
+                />
+              </button>
+            ))}
+          </div>
+        )}
         {photoPreview && (
           <div className="photo-preview">
             <Image
@@ -475,6 +573,14 @@ export function ItemForm({
             </label>
           </div>
           <label>
+            Matière
+            <input
+              {...register("material")}
+              maxLength={200}
+              placeholder="80 % polyester, 20 % polyamide"
+            />
+          </label>
+          <label>
             Notes
             <textarea {...register("notes")} maxLength={4000} />
           </label>
@@ -517,7 +623,7 @@ export function ItemForm({
           <Button type="button" variant="outline" onClick={onClose}>
             Annuler
           </Button>
-          <Button disabled={pending || importing}>
+          <Button disabled={pending || importing || loadingPhotos}>
             {pending ? "Enregistrement…" : "Enregistrer"}
           </Button>
         </div>

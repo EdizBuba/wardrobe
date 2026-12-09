@@ -38,6 +38,20 @@ export const productPreviewSchema = z.object({
     .max(2048)
     .refine((value) => /^https?:\/\//i.test(value)),
 });
+export const productPhotosSchema = z.object({
+  photos: z
+    .array(
+      z.object({
+        url: z
+          .url()
+          .max(2048)
+          .refine((value) => /^https?:\/\//i.test(value)),
+        plain: z.boolean().optional(),
+      }),
+    )
+    .min(1)
+    .max(10),
+});
 export const itemSchema = z.object({
   name: z.string().trim().min(1).max(120),
   category: z.enum(categories),
@@ -48,6 +62,7 @@ export const itemSchema = z.object({
   brand: z.string().max(80).nullable().optional(),
   size: z.string().max(40).nullable().optional(),
   primaryColor: z.string().max(40).nullable().optional(),
+  material: z.string().max(200).nullable().optional(),
   colors: tags.default([]),
   seasons: tags.default([]),
   purchaseDate: calendarDate.nullable().optional(),

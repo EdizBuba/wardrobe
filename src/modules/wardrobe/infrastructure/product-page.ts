@@ -2,6 +2,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { AppError } from "@/lib/errors";
 import { normalizeImage } from "./image-storage";
+import { packshotScore } from "./image-ranking";
 import {
   fallbackMetadata,
   isPrivateAddress,
@@ -121,6 +122,49 @@ async function fetchLimited(url: URL, accept: string, maxBytes: number) {
   throw new AppError("PREVIEW_REDIRECT", "Trop de redirections.", 422);
 }
 
+export type ProductPhoto = {
+  url: string;
+  imageDataUrl: string;
+  score: number;
+};
+
+async function downloadPhoto(url: URL) {
+  const image = await fetchLimited(url, "image/*", MAX_IMAGE_BYTES);
+  if (!/^image\//i.test(image.contentType)) throw failed();
+  const normalized = await normalizeImage(image.bytes);
+  return {
+    full: normalized.full,
+    imageDataUrl: `data:image/webp;base64,${Buffer.from(normalized.full).toString("base64")}`,
+  };
+}
+
+/**
+ * Downloads the photos the bookmarklet found on a product page and scores
+ * each one, so the form can preselect the product shot.
+ */
+export async function fetchProductPhotos(
+  photos: { url: string; plain?: boolean }[],
+): Promise<ProductPhoto[]> {
+  const results = await Promise.all(
+    photos.map(async ({ url, plain }) => {
+      const parsed = parseHttpUrl(url);
+      if (!parsed) return null;
+      try {
+        const photo = await downloadPhoto(parsed);
+        const score = await packshotScore(photo.full);
+        return {
+          url,
+          imageDataUrl: photo.imageDataUrl,
+          score: Math.min(score + (plain ? 0.15 : 0), 1),
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  return results.filter((photo): photo is ProductPhoto => photo !== null);
+}
+
 export async function previewProduct(input: string): Promise<ProductPreview> {
   const url = parseHttpUrl(input);
   if (!url) throw new AppError("PREVIEW_URL", "Lien invalide.", 400);
@@ -148,11 +192,7 @@ export async function previewProduct(input: string): Promise<ProductPreview> {
       const imageUrl = parseHttpUrl(metadata.imageUrl);
       if (imageUrl) {
         try {
-          const image = await fetchLimited(imageUrl, "image/*", MAX_IMAGE_BYTES);
-          if (/^image\//i.test(image.contentType)) {
-            const normalized = await normalizeImage(image.bytes);
-            imageDataUrl = `data:image/webp;base64,${Buffer.from(normalized.full).toString("base64")}`;
-          }
+          imageDataUrl = (await downloadPhoto(imageUrl)).imageDataUrl;
         } catch {
           // The page is still useful without its image.
         }
