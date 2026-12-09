@@ -5,6 +5,10 @@ overrides:
   mysql2: "3.24.6"
   # Patch the undici DoS advisory pulled by better-auth's test dependency.
   "jsdom>undici": "8.12.2"
+  # Patch the Windows command-injection advisories pulled by @prisma/dev.
+  cross-spawn: "7.1.2"
+  # Patch the Schema.TemplateLiteral ReDoS advisory pulled by @prisma/config.
+  effect: "3.22.6"
 
 allowBuilds:
   "@prisma/engines": true
