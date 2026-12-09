@@ -24,6 +24,7 @@ import { TimezoneSelect } from "./timezone-select";
 import { api, jsonBody } from "@/lib/api-client";
 import { authClient } from "@/modules/auth/client";
 import { locationTypes } from "@/config/labels";
+import { BookmarkletInstall } from "@/modules/wardrobe/presentation/bookmarklet-install";
 const locationIcons: Record<Location["type"], typeof MapPin> = {
   HOME: House,
   PARENTS_HOME: Users,
@@ -236,6 +237,7 @@ export function Settings() {
             .
           </p>
         </section>
+        <BookmarkletInstall />
       </div>
       {location && (
         <LocationForm

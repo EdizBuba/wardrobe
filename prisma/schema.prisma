@@ -170,6 +170,7 @@ model WardrobeItem {
   brand              String?
   size               String?
   primaryColor       String?
+  material           String?
   colors             String[]            @default([])
   seasons            String[]            @default([])
   status             ItemStatus          @default(AVAILABLE)

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { useApp } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { useResource } from "@/components/shared/use-resource";
 import { categories, statuses } from "@/config/labels";
 import type { Item } from "@/modules/shared/presentation/types";
 import { ItemForm } from "./item-form";
+import { readImportedProduct, type ImportedProduct } from "./imported-product";
 export function WardrobeGallery() {
   const { locationId, locations } = useApp();
   const [allLocations, setAllLocations] = useState(false);
@@ -18,6 +19,25 @@ export function WardrobeGallery() {
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<Item | "new" | null>(null);
+  const [imported, setImported] = useState<ImportedProduct>();
+  const hasLocations = locations.length > 0;
+  useEffect(() => {
+    if (!hasLocations) return;
+    function openImport() {
+      const product = readImportedProduct(window.location.hash);
+      if (!product) return;
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+      setImported(product);
+      setEditing("new");
+    }
+    openImport();
+    window.addEventListener("hashchange", openImport);
+    return () => window.removeEventListener("hashchange", openImport);
+  }, [hasLocations]);
   const resource = useResource<{
     items: Item[];
     total: number;
@@ -165,7 +185,11 @@ export function WardrobeGallery() {
       {editing && (
         <ItemForm
           item={editing === "new" ? undefined : editing}
-          onClose={() => setEditing(null)}
+          imported={editing === "new" ? imported : undefined}
+          onClose={() => {
+            setEditing(null);
+            setImported(undefined);
+          }}
           onSaved={resource.reload}
         />
       )}

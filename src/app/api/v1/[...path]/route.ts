@@ -6,6 +6,7 @@ import {
   itemSchema,
   itemFilterSchema,
   productPreviewSchema,
+  productPhotosSchema,
 } from "@/modules/wardrobe/domain/schemas";
 import {
   listLocations,
@@ -19,7 +20,10 @@ import {
   saveItem,
   archiveItem,
 } from "@/modules/wardrobe/application/service";
-import { previewProduct } from "@/modules/wardrobe/infrastructure/product-page";
+import {
+  fetchProductPhotos,
+  previewProduct,
+} from "@/modules/wardrobe/infrastructure/product-page";
 import {
   uploadImage,
   getImage,
@@ -67,7 +71,9 @@ const handler = privateRoute(async (request, userId) => {
   const path = url.pathname.split("/").slice(3);
   const [resource, rawId, child, rawChildId] = path;
   const isPreview = resource === "items" && rawId === "preview" && !child;
-  const id = rawId && !isPreview ? idSchema.parse(rawId) : undefined;
+  const isPhotos = resource === "items" && rawId === "photos" && !child;
+  const id =
+    rawId && !isPreview && !isPhotos ? idSchema.parse(rawId) : undefined;
   const childId = rawChildId ? idSchema.parse(rawChildId) : undefined;
   const method = request.method;
   const page = z.coerce
@@ -141,6 +147,15 @@ const handler = privateRoute(async (request, userId) => {
     return json(
       await previewProduct(
         productPreviewSchema.parse(await readJson(request)).url,
+      ),
+    );
+  }
+  if (isPhotos) {
+    if (method !== "POST")
+      throw new AppError("ENDPOINT_NOT_FOUND", "Route introuvable.", 404);
+    return json(
+      await fetchProductPhotos(
+        productPhotosSchema.parse(await readJson(request)).photos,
       ),
     );
   }

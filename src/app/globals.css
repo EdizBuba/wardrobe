@@ -325,6 +325,46 @@ details > label {
   gap: 10px;
   flex-wrap: wrap;
 }
+.bookmarklet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: grab;
+}
+.photo-choices {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px;
+}
+.photo-choice {
+  flex: none;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  cursor: pointer;
+  overflow: hidden;
+  line-height: 0;
+}
+.photo-choice img {
+  width: 72px;
+  height: 90px;
+  object-fit: cover;
+}
+.photo-choice[aria-checked="true"] {
+  border-color: var(--primary);
+}
+.photo-choice:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 .photo-preview img {
   width: 100%;
   max-width: 220px;
