@@ -47,13 +47,18 @@ const price = parseFloat(String(offer.price ?? offer.lowPrice ?? meta("product:p
 if (price > 0) out.priceCents = Math.round(price * 100);
 try {
   const id = /p(\d+)\.html/.exec(L.pathname)?.[1];
-  const api = performance.getEntriesByType("resource").map((e) => /\/itxrest\/\d+\/catalog\/store\/(\d+)\/(\d+)\/.*languageId=(-?\d+)/.exec(e.name)).find(Boolean);
+  const itx = window.inditex || {};
+  // The page states its store; the resource list is a fallback, capped at 250 entries.
+  const api = itx.iStoreId && itx.iCatalogId ? [, itx.iStoreId, itx.iCatalogId, itx.iLangId ?? -1] : performance.getEntriesByType("resource").map((e) => /\/itxrest\/\d+\/catalog\/store\/(\d+)\/(\d+)\/.*languageId=(-?\d+)/.exec(e.name)).find(Boolean);
   if (id && api) {
     const j = await (await fetch("/itxrest/2/catalog/store/" + api[1] + "/" + api[2] + "/category/0/product/" + id + "/detail?languageId=" + api[3])).json();
     const colorId = new URLSearchParams(L.search).get("colorId");
     const colors = j.detail?.colors || [];
     const c = colors.find((x) => x.id === colorId) || colors[0];
-    if (j.name) out.name = j.name;
+    if (j.name) {
+      out.name = j.name;
+      out.brand = L.hostname.replace(/^www\./, "").split(".")[0].replace(/^./, (x) => x.toUpperCase());
+    }
     out.description = undefined;
     if (c) {
       if (c.name) out.color = c.name;
@@ -64,12 +69,10 @@ try {
     }
     const set = (j.detail?.xmedia || []).find((s) => s.path === "/" + c?.id) || j.detail?.xmedia?.[0];
     const medias = set?.xmediaItems?.[0]?.medias || [];
-    const before = photos.length;
     medias.filter((m) => m.clazz === 1).forEach((m) => {
       const u = m.url || m.extraInfo?.url;
       if (u) add(u + (u.includes("?") ? "&" : "?") + "w=1200", m.extraInfo?.productionType === "PLAIN");
     });
-    if (photos.length > before) out.brand = L.hostname.replace(/^www\./, "").split(".")[0].replace(/^./, (x) => x.toUpperCase());
   }
 } catch {}
 if (!photos.length) { collect(p.image); add(meta("og:image")); }
