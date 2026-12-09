@@ -75,6 +75,29 @@ try {
     });
   }
 } catch {}
+try {
+  // Zara puts the whole product in window.zara; "plain" photos show the garment alone.
+  const z = window.zara?.viewPayload?.product;
+  const zcs = z?.detail?.colors || [];
+  if (zcs.length) {
+    const v1 = new URLSearchParams(L.search).get("v1");
+    const zc = zcs.find((x) => String(x.productId) === v1) || zcs[0];
+    if (z.name) out.name = z.name;
+    out.brand = "Zara";
+    if (zc.name) out.color = zc.name;
+    if (zc.price > 0) { out.priceCents = zc.price; out.currency = out.currency || "EUR"; }
+    const parts = z.detail.detailedComposition?.parts || [];
+    const material = parts.map((part) => {
+      const list = (part.components || []).filter((x) => x.material).map((x) => (parseInt(x.percentage) ? parseInt(x.percentage) + " % " : "") + x.material).join(", ");
+      return list && parts.length > 1 && part.description ? part.description.toLowerCase() + " : " + list : list;
+    }).filter(Boolean).join(" ; ");
+    if (material) out.material = material;
+    const images = (zc.xmedia || []).filter((m) => m.type === "image" && m.url);
+    images.sort((a, b) => (b.kind === "plain") - (a.kind === "plain"));
+    images.forEach((m) => add(m.url.replace("{width}", "1200"), m.kind === "plain"));
+  }
+} catch {}
+if (out.name && out.name === out.name.toUpperCase()) out.name = out.name.charAt(0) + out.name.slice(1).toLowerCase();
 if (!photos.length) { collect(p.image); add(meta("og:image")); }
 if (photos.length < 2) d.querySelectorAll("img").forEach((i) => { if (i.naturalWidth >= 300 && i.naturalHeight >= 300) add(i.currentSrc || i.src); });
 if (!out.material) {
